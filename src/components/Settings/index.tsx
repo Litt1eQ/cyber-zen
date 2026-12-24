@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BookOpen } from 'lucide-react'
+import { YearReviewTab, YearReviewNotice } from './YearReview'
 import { useTranslation } from 'react-i18next'
 import { getName, getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
@@ -34,7 +36,7 @@ import { getSystemNotificationPermission, isSystemNotificationSupported, request
 import { AppearanceTab } from '@/components/Settings/AppearanceTab'
 import { SettingCard, SettingRow, SettingsSection } from '@/components/Settings/SettingsLayout'
 
-type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'achievements' | 'statistics' | 'about'
+type SettingsTab = 'general' | 'appearance' | 'shortcuts' | 'achievements' | 'statistics' | 'yearReview' | 'about'
 
 type UpdateInfo = { version: string; body?: string | null; date?: string | null }
 type UpdateDownloadEventPayload =
@@ -227,6 +229,7 @@ export function Settings() {
         { id: 'shortcuts' as const, label: t('settings.tabs.shortcuts'), icon: IconKeyboard },
         { id: 'achievements' as const, label: t('settings.tabs.achievements'), icon: IconTrophy },
         { id: 'statistics' as const, label: t('settings.tabs.statistics'), icon: IconChart },
+        { id: 'yearReview' as const, label: t('yearReview.title'), icon: BookOpen },
         { id: 'about' as const, label: t('settings.tabs.about'), icon: IconInfo },
       ] satisfies Array<{ id: SettingsTab; label: string; icon: React.ComponentType<{ className?: string }> }>,
     [t]
@@ -365,7 +368,7 @@ export function Settings() {
     <div className="w-full h-full bg-slate-50 text-slate-900">
       <div className="flex h-full">
         <aside
-          className="w-28 shrink-0 border-r border-slate-200/60 bg-gradient-to-b from-slate-100 via-slate-50 to-white ml-2"
+          className="w-28 shrink-0 flex flex-col overflow-y-auto border-r border-slate-200/60 bg-gradient-to-b from-slate-100 via-slate-50 to-white ml-2"
           data-tauri-drag-region
           onPointerDown={startDragging}
         >
@@ -378,14 +381,14 @@ export function Settings() {
             </div>
           </div>
 
-          <nav className="px-3 pb-4 space-y-3">
+          <nav className="flex flex-1 flex-col gap-1 px-3 pb-3">
             {tabs.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setActiveTab(t.id)}
                 className={[
-                  'w-full aspect-square rounded-2xl p-4 transition-colors border',
-                  'flex flex-col items-center justify-center gap-2.5',
+                  'w-full flex-1 min-h-[48px] max-h-[86px] rounded-2xl transition-colors border',
+                  'flex flex-col items-center justify-center gap-1 min-[900px]:gap-2',
                   activeTab === t.id
                     ? 'bg-blue-50 border-blue-100 text-blue-600'
                     : 'bg-transparent border-transparent text-slate-500 hover:bg-slate-50 hover:border-slate-200',
@@ -400,25 +403,31 @@ export function Settings() {
         </aside>
 
         <main
+          key={activeTab}
           className="flex-1 min-w-0 overflow-y-auto bg-slate-50/50"
           data-tauri-drag-region
           onPointerDown={startDragging}
         >
-          <div className="settings-main-content pl-8 pr-16 pb-8">
+          <div className={activeTab === 'yearReview' ? 'settings-main-content px-6 pb-6' : 'settings-main-content pl-8 pr-16 pb-8'}>
             <div className="max-w-4xl">
-              <div className="mb-6">
-                <h1 className="text-xl font-bold text-slate-900">
-                  {tabs.find((t) => t.id === activeTab)?.label ?? t('settings.titleFallback')}
-                </h1>
-                {activeTab === 'shortcuts' && (
-                  <div className="text-sm text-slate-500 mt-2">
-                    {t('settings.shortcutsHint')}
-                  </div>
-                )}
-              </div>
+              {activeTab === 'yearReview' ? (
+                <YearReviewTab today={stats?.today.date} />
+              ) : (
+                <div className="mb-6">
+                  <h1 className="text-xl font-bold text-slate-900">
+                    {tabs.find((t) => t.id === activeTab)?.label ?? t('settings.titleFallback')}
+                  </h1>
+                  {activeTab === 'shortcuts' && (
+                    <div className="text-sm text-slate-500 mt-2">
+                      {t('settings.shortcutsHint')}
+                    </div>
+                  )}
+                </div>
+              )}
 
             {activeTab === 'general' && (
               <div className="space-y-8">
+                <YearReviewNotice today={stats?.today.date} onOpen={() => setActiveTab('yearReview')} />
                 <SettingsSection
                   title={t('settings.sections.inputListening.title')}
                   description={t('settings.sections.inputListening.description')}
