@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { invoke } from '@tauri-apps/api/core'
-import { ArrowRight, Clock3, Keyboard, Mouse, RefreshCw, X } from 'lucide-react'
+import { ArrowRight, BookOpen, LayoutGrid, RefreshCw, X } from 'lucide-react'
 import landscape from '@/assets/year-review.webp'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { loadYearReview, REVIEW_DAY_LIMIT, reviewYears, type YearReview } from '@/lib/yearReview'
 import { COMMANDS } from '@/types/events'
 import type { DailyStatsLite } from '@/types/merit'
-import { reviewLabels, type ReviewLabels } from './labels'
+import { reviewLabels } from './labels'
+import { OverviewMode } from './OverviewMode'
 import { SharePoster } from './SharePoster'
+import { StoryMode } from './StoryMode'
 
 const noticeKey = 'cyberzen.yearReview.seen'
 
@@ -59,36 +61,6 @@ export function YearReviewNotice({ today, onOpen }: { today?: string; onOpen: ()
   )
 }
 
-function MonthChart({ months, bestMonth }: { months: ReviewLabels['months']; bestMonth: number }) {
-  const { t } = useTranslation()
-  const [selected, setSelected] = useState(bestMonth)
-  return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white px-5 pt-3 pb-3 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <h2 className="text-sm font-semibold">{t('yearReview.monthChart')}</h2>
-        <p className="text-xs text-[#a3482c] tabular-nums" aria-live="polite">{months[selected].detail}</p>
-      </div>
-      <div className="mt-3 flex">
-        {months.map(({ month, detail, ratio, future }, i) => (
-          <button
-            type="button" key={month} disabled={future} aria-label={future ? month : detail} aria-pressed={selected === i}
-            onClick={() => setSelected(i)}
-            className="group flex min-w-0 flex-1 disabled:opacity-50 flex-col items-center gap-2 rounded-md text-xs text-slate-500 aria-pressed:font-semibold aria-pressed:text-[#a3482c]"
-          >
-            <span className="flex h-16 [@media(max-height:640px)]:h-12 w-1/2 max-w-8 items-end rounded-t-md bg-[#f3f6f5]">
-              <span
-                className="w-full rounded-t-md bg-[#78a8a1] transition-colors group-hover:bg-[#36746d] group-aria-pressed:bg-[#df7046]"
-                style={{ height: ratio ? `max(3px, ${ratio * 100}%)` : '0' }}
-              />
-            </span>
-            {month}
-          </button>
-        ))}
-      </div>
-    </section>
-  )
-}
-
 function Review({ review, years, onYearChange, onRefresh }: {
   review: YearReview
   years: number[]
@@ -97,65 +69,89 @@ function Review({ review, years, onYearChange, onRefresh }: {
 }) {
   const { t, i18n } = useTranslation()
   const { year } = review
+  const [mode, setMode] = useState<'story' | 'overview'>('story')
+  const [shareOpen, setShareOpen] = useState(false)
   const labels = useMemo(() => reviewLabels(review, i18n.language, t), [review, i18n.language, t])
+
   return (
     <div className="space-y-4 [@media(max-height:640px)]:space-y-3 text-[#183e3d]" data-no-drag>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
         <h1 className="mr-auto text-xl font-bold text-slate-900">{labels.title}</h1>
+
+        {review.total > 0 && (
+          <div
+            role="group"
+            aria-label={labels.title}
+            className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-2xs"
+          >
+            <button
+              type="button"
+              aria-pressed={mode === 'story'}
+              onClick={() => setMode('story')}
+              className={[
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                mode === 'story' ? 'bg-[#205c56] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900',
+              ].join(' ')}
+            >
+              <BookOpen size={13} />
+              <span>{t('yearReview.modes.story')}</span>
+            </button>
+            <button
+              type="button"
+              aria-pressed={mode === 'overview'}
+              onClick={() => setMode('overview')}
+              className={[
+                'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                mode === 'overview' ? 'bg-[#205c56] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900',
+              ].join(' ')}
+            >
+              <LayoutGrid size={13} />
+              <span>{t('yearReview.modes.overview')}</span>
+            </button>
+          </div>
+        )}
+
         <Select value={String(year)} onValueChange={value => onYearChange(Number(value))}>
           <SelectTrigger aria-label={t('yearReview.year')} className="h-9 w-24"><SelectValue /></SelectTrigger>
           <SelectContent>
             {years.map(value => <SelectItem key={value} value={String(value)}>{value}</SelectItem>)}
           </SelectContent>
         </Select>
+
         {review.total > 0 ? (
-          <SharePoster labels={labels} year={year} bestMonth={review.bestMonth} />
+          <SharePoster
+            labels={labels}
+            year={year}
+            bestMonth={review.bestMonth}
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+          />
         ) : (
           <Button variant="outline" size="sm" onClick={onRefresh}>{t('common.refresh')}</Button>
         )}
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-[#e6decd] bg-[#fffaf1] shadow-sm">
-        <div className="relative flex min-h-48 flex-col justify-center gap-2 px-6 py-4 [@media(max-height:640px)]:min-h-40 [@media(min-height:641px)_and_(min-width:900px)]:min-h-64 min-[900px]:px-9">
-          <img src={landscape} className="absolute inset-0 size-full object-cover object-[center_13%]" alt="" />
-          <div className="absolute inset-0 bg-linear-to-r from-[#fff2db]/80 via-[#fff2db]/40 to-transparent" />
-          <div className="relative text-[11px] font-semibold tracking-widest text-[#805938]">{labels.range}</div>
-          <h2 className="relative font-serif text-2xl font-bold tracking-wide min-[900px]:text-3xl">
-            {review.total ? labels.theme : t('yearReview.empty')}
-          </h2>
-          {review.total ? (
-            <div className="relative mt-3">
-              <div className="text-xs font-medium">{t('yearReview.total')}</div>
-              <div className="mt-1 font-serif text-4xl font-bold tabular-nums min-[900px]:text-5xl">{labels.total}</div>
-            </div>
-          ) : <p className="relative text-sm">{t('yearReview.emptyHint')}</p>}
-        </div>
-        {review.total > 0 && (
-          <dl className="grid grid-cols-3 divide-x divide-[#e6decd] py-4 [@media(max-height:640px)]:py-2 text-center">
-            {labels.metrics.map(({ value, label, date }) => (
-              <div key={label}>
-                <dt className="text-xs text-[#726654]">{label} {date && <span>· {date}</span>}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-      </section>
-      {review.total > 0 && (
-        <>
-          <MonthChart key={year} months={labels.months} bestMonth={review.bestMonth} />
-          <dl className="grid grid-cols-3 gap-3">
-            {labels.details.map(({ label, value }, index) => {
-              const Icon = [Keyboard, Mouse, Clock3][index]
-              return (
-                <div key={label} className="rounded-xl border border-slate-200/80 bg-white p-3.5 [@media(max-height:640px)]:p-2.5">
-                  <dt className="flex items-center gap-2 text-xs text-slate-500"><Icon size={16} />{label}</dt>
-                  <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
-                </div>
-              )
-            })}
-          </dl>
-        </>
+      {review.total === 0 ? (
+        <section className="overflow-hidden rounded-2xl border border-[#e6decd] bg-[#fffaf1] shadow-sm">
+          <div className="relative flex min-h-56 flex-col justify-center gap-2 px-6 py-6 min-[900px]:px-9">
+            <img src={landscape} className="absolute inset-0 size-full object-cover object-[center_13%]" alt="" />
+            <div className="absolute inset-0 bg-linear-to-r from-[#fff2db]/85 via-[#fff2db]/45 to-transparent" />
+            <div className="relative text-[11px] font-semibold tracking-widest text-[#805938]">{labels.range}</div>
+            <h2 className="relative font-serif text-2xl font-bold tracking-wide min-[900px]:text-3xl">
+              {t('yearReview.empty')}
+            </h2>
+            <p className="relative text-sm">{t('yearReview.emptyHint')}</p>
+          </div>
+        </section>
+      ) : mode === 'story' ? (
+        <StoryMode
+          review={review}
+          labels={labels}
+          onOpenShare={() => setShareOpen(true)}
+          onSwitchOverview={() => setMode('overview')}
+        />
+      ) : (
+        <OverviewMode review={review} labels={labels} />
       )}
     </div>
   )

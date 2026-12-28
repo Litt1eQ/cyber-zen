@@ -41,6 +41,47 @@ describe('year review', () => {
     expect(screen.getByRole('combobox')).toHaveTextContent('2026')
   })
 
+  it('steps through the animated story chapters and switches to overview mode', async () => {
+    const hourly = Array.from({ length: 24 }, (_, idx) => ({
+      total: idx === 23 ? 5000 : 100,
+      keyboard: idx === 23 ? 4000 : 80,
+      mouse_single: idx === 23 ? 1000 : 20,
+    }))
+    vi.mocked(invoke)
+      .mockResolvedValueOnce([
+        {
+          date: '2026-12-20',
+          total: 2500,
+          keyboard: 1800,
+          mouse_single: 700,
+          mouse_move_distance_px: 200000,
+          hourly,
+        },
+        {
+          date: '2026-10-08',
+          total: 16598,
+          keyboard: 12000,
+          mouse_single: 4598,
+          mouse_move_distance_px: 400000,
+        },
+      ])
+      .mockResolvedValueOnce({ hourly })
+
+    render(<YearReviewTab today="2026-12-20" />)
+
+    // Chapter 1: Opening
+    expect(await screen.findByText('你的 2026 年度功德簿')).toBeVisible()
+    expect(screen.getByRole('button', { name: '年度卷轴' })).toHaveAttribute('aria-pressed', 'true')
+
+    // Jump to final chapter via tablist
+    fireEvent.click(screen.getByRole('tab', { name: /年度签文/ }))
+    expect(await screen.findByText('月光下的修行者')).toBeInTheDocument()
+
+    // Switch to Overview mode
+    fireEvent.click(screen.getByRole('button', { name: '数据总览' }))
+    expect(screen.getByText('每月功德')).toBeVisible()
+  })
+
   it('saves only after a destination has been selected', async () => {
     vi.mocked(save).mockResolvedValueOnce(null).mockResolvedValueOnce('/tmp/merit.png')
     expect(await savePoster(2025, 'data:image/png;base64,example')).toBeNull()
